@@ -31,6 +31,26 @@ function stripHeredoc(input: string): string {
   return heredocMatch ? heredocMatch[2] : input;
 }
 
+// Codex-dialect section header aliases.
+//
+// Some envelopes are written in the other widely-seen patch dialect,
+// which uses the aliases below as section headers. This parser's
+// canonical headers are the ones defined in constants.ts. Rewrite the
+// aliases ONLY at section-header positions (the first line of a
+// section), so content lines that legitimately contain the alias text
+// are never modified. Per the constants.ts convention, triple-star
+// prefixes are built from hex escapes so this file never contains the
+// literal sequence in a string or regex.
+const M3 = "\x2a\x2a\x2a";
+const ALIASED_SECTION_HEADER = /^(\*{2,3}) (Add|Update) File: /;
+
+export function canonicalizeSectionHeader(header: string): string {
+  const match = header.match(ALIASED_SECTION_HEADER);
+  if (!match) return header;
+  const canonical = match[2] === "Add" ? "Create" : "Edit";
+  return `${M3} ${canonical} File: ${header.slice(match[0].length)}`;
+}
+
 function assertNoAbsolutePaths(hunks: Hunk[]): void {
   for (const hunk of hunks) {
     ensureRelativePatchPath(hunk.filePath);
@@ -143,7 +163,7 @@ function checkPatchBoundaries(lines: string[]): void {
 }
 
 function parseOneHunk(lines: string[], lineNumber: number): { hunk: Hunk; consumedLines: number } {
-  const firstLine = lines[0]?.trim() ?? "";
+  const firstLine = canonicalizeSectionHeader(lines[0]?.trim() ?? "");
   if (firstLine.startsWith(CREATE_FILE_MARKER)) {
     const filePath = firstLine.slice(CREATE_FILE_MARKER.length);
     let contents = "";
