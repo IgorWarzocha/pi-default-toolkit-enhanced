@@ -6,6 +6,7 @@
 
  - `index.ts`: Extension registration and tool/guard setup.
  - `src/apply/`: Relocation engine, hunk parsing, and healing.
+ - `src/apply/path-utils.ts`: patch paths resolve against `ctx.cwd` (session cwd); absolute paths pass through unchanged.
  - `src/read/`: Hashed read tool and grep executor.
  - `src/shared/`: Normalized FNV-1a/xxHash32 hashing.
  - `src/bash-guard.ts`: Safety interception for shell writes.
