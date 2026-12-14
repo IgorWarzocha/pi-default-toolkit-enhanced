@@ -297,7 +297,7 @@ function parseEditFileChunk(
 
   if (startIndex >= lines.length) {
     throw new InvalidHunkError(
-       "Edit hunk has @@ marker but no content lines. You MUST provide ' ', '+', or '-' prefixed lines.",
+       "Edit hunk has @@ marker but no content lines. You MUST provide ' ', '+', or '-' prefixed lines. For a deletion-only hunk, use a bare '@@' line with '-' prefixed lines beneath it; do NOT put the removed text on the @@ line.",
       lineNumber + 1,
     );
   }
