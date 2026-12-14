@@ -142,22 +142,6 @@ function applyReplacements(sourceLines: string[], replacements: ReplaceOp[]): st
   return result;
 }
 
-function collapseEmpty(lines: string[]): string[] {
-  const out: string[] = [];
-  let empty = false;
-  for (const line of lines) {
-    if (line.trim().length === 0) {
-      if (empty) continue;
-      empty = true;
-      out.push("");
-      continue;
-    }
-    empty = false;
-    out.push(line);
-  }
-  return out;
-}
-
 function anchorLines(lines: string[]): string[] {
   const out: string[] = [];
   let index = 0;
@@ -259,7 +243,7 @@ async function deriveUpdatedContentWithHealing(
     mismatch,
     buildUniqueLineByContent,
   );
-  const updatedLines = collapseEmpty(applyReplacements(originalLines, replacements));
+  const updatedLines = applyReplacements(originalLines, replacements);
   if (updatedLines[updatedLines.length - 1] !== "") updatedLines.push("");
   const content = updatedLines.join("\n");
   return { content, anchors: anchorLines(content.split("\n")) };

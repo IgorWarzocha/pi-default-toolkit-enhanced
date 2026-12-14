@@ -331,13 +331,24 @@ function parseEditFileChunk(
     }
 
     if (line.length === 0) {
-      if (chunk.oldLines.length > 0 || chunk.newLines.length > 0) {
-        const nextLine = lines[startIndex + parsedBodyLines + 1];
-        if (nextLine && nextLine.length > 0 && !nextLine.startsWith("*** ")) {
-          chunk.newLines.push("");
-          parsedBodyLines += 1;
-          continue;
-        }
+      const hasBody = chunk.oldLines.length > 0 || chunk.newLines.length > 0;
+      const nextLine = lines[startIndex + parsedBodyLines + 1];
+      const nextIsBody =
+        nextLine !== undefined &&
+        nextLine.length > 0 &&
+        !nextLine.startsWith("*** ") &&
+        nextLine !== "@@" &&
+        !nextLine.startsWith("@@ ");
+      if (hasBody && nextIsBody) {
+        // A bare blank line inside the hunk body is an empty CONTEXT line:
+        // it must participate in matching (oldLines), not only in the
+        // replacement (newLines), otherwise blank lines inside the matched
+        // block are silently dropped and contiguity breaks.
+        chunk.oldLines.push("");
+        chunk.oldAnchors.push({ line: 0 });
+        chunk.newLines.push("");
+        parsedBodyLines += 1;
+        continue;
       }
       break;
     }

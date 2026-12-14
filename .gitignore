@@ -2,3 +2,4 @@
 /pi-test/
 /test-files/screenshot-*.png
 .DS_Store
+node_modules/
