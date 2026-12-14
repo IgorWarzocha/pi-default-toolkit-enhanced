@@ -187,6 +187,7 @@ function mismatch(lines: string[], pathText: string, chunk: EditFileChunk): Anch
   if (outOfBounds.length > 0) {
     messageLines.push(`LINE NUMBER ERROR: Line(s) ${outOfBounds.join(", ")} do not exist in ${pathText}.`);
     messageLines.push(`The file has ${lines.length} line(s). You MUST use line numbers within range 1-${lines.length}.`);
+    messageLines.push("In multi-chunk patches, @@ ranges reference ORIGINAL (pre-edit) line numbers — earlier chunks do not shift later ranges (git-apply semantics).");
     messageLines.push("");
   }
   if (mismatchSet.size > 0) {
