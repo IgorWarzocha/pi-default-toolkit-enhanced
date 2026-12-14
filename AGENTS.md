@@ -6,13 +6,24 @@
 
  - `index.ts`: Extension registration and tool/guard setup.
  - `src/apply/`: Relocation engine, hunk parsing, and healing.
+ - `src/apply/path-utils.ts`: patch paths resolve against `ctx.cwd` (session cwd); absolute paths pass through unchanged.
  - `src/read/`: Hashed read tool and grep executor.
  - `src/shared/`: Normalized FNV-1a/xxHash32 hashing.
  - `src/bash-guard.ts`: Safety interception for shell writes.
 
- ## Rules
+## Rules
 - The agent MUST NOT run tests proactively.
 - The agent MAY run tests ONLY upon explicit user request.
+
+## Development
+
+- Run source directly with `npx tsx` (Node's type-stripping fails: no `.js` -> `.ts`
+  import remapping, TS parameter properties rejected).
+- Imports use `@mariozechner/pi-*`; pi >= 1.10 ships the renamed `@earendil-works/pi-*`.
+  Shim via symlinks in a parent `node_modules/@mariozechner/` dir (outside the repo,
+  so `pi update`'s node_modules wipe is unaffected).
+- Repro harness for the apply_patch fixes (a2dc102/dfc0268):
+  `TA=<toolkit-dir> npx tsx demos/apply-fixes.run.mts <scenario>`.
 
 ## Inter-Session Communication Protocol
 

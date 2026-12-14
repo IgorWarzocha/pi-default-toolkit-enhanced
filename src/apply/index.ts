@@ -142,22 +142,6 @@ function applyReplacements(sourceLines: string[], replacements: ReplaceOp[]): st
   return result;
 }
 
-function collapseEmpty(lines: string[]): string[] {
-  const out: string[] = [];
-  let empty = false;
-  for (const line of lines) {
-    if (line.trim().length === 0) {
-      if (empty) continue;
-      empty = true;
-      out.push("");
-      continue;
-    }
-    empty = false;
-    out.push(line);
-  }
-  return out;
-}
-
 function anchorLines(lines: string[]): string[] {
   const out: string[] = [];
   let index = 0;
@@ -203,6 +187,7 @@ function mismatch(lines: string[], pathText: string, chunk: EditFileChunk): Anch
   if (outOfBounds.length > 0) {
     messageLines.push(`LINE NUMBER ERROR: Line(s) ${outOfBounds.join(", ")} do not exist in ${pathText}.`);
     messageLines.push(`The file has ${lines.length} line(s). You MUST use line numbers within range 1-${lines.length}.`);
+    messageLines.push("In multi-chunk patches, @@ ranges reference ORIGINAL (pre-edit) line numbers — earlier chunks do not shift later ranges (git-apply semantics).");
     messageLines.push("");
   }
   if (mismatchSet.size > 0) {
@@ -259,7 +244,7 @@ async function deriveUpdatedContentWithHealing(
     mismatch,
     buildUniqueLineByContent,
   );
-  const updatedLines = collapseEmpty(applyReplacements(originalLines, replacements));
+  const updatedLines = applyReplacements(originalLines, replacements);
   if (updatedLines[updatedLines.length - 1] !== "") updatedLines.push("");
   const content = updatedLines.join("\n");
   return { content, anchors: anchorLines(content.split("\n")) };

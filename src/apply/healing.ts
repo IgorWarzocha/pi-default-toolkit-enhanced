@@ -43,6 +43,12 @@ export function normalizeConfusableHyphensInLines(lines: string[]): string[] {
 
 export function restoreIndentForPairedReplacement(oldLines: string[], newLines: string[]): string[] {
   if (oldLines.length !== newLines.length) return newLines;
+  // Only heal when the model stripped ALL indentation. If any replacement
+  // line already carries leading whitespace, the model is preserving
+  // indentation deliberately (e.g. top-level code next to indented context)
+  // and re-indenting from the first old line would corrupt the result.
+  const nonEmptyNew = newLines.filter((line) => line.trim().length > 0);
+  if (nonEmptyNew.some((line) => leadingWhitespace(line).length > 0)) return newLines;
   let changed = false;
   const out = new Array<string>(newLines.length);
   for (let i = 0; i < newLines.length; i++) {
@@ -55,6 +61,10 @@ export function restoreIndentForPairedReplacement(oldLines: string[], newLines: 
 
 export function restoreIndentFromFirst(oldLines: string[], newLines: string[]): string[] {
   if (oldLines.length === 0 || newLines.length === 0) return newLines;
+  // Same guard as restoreIndentForPairedReplacement: trust the model when it
+  // keeps indentation on at least one replacement line.
+  const nonEmptyNew = newLines.filter((line) => line.trim().length > 0);
+  if (nonEmptyNew.some((line) => leadingWhitespace(line).length > 0)) return newLines;
   const template = oldLines.find((line) => line.trim().length > 0) ?? oldLines[0];
   const templateIndent = leadingWhitespace(template);
   if (templateIndent.length === 0) return newLines;
@@ -84,7 +94,12 @@ export function restoreOldWrappedLines(oldLines: string[], newLines: string[]): 
   const candidates: { start: number; len: number; replacement: string; canon: string }[] = [];
   for (let start = 0; start < newLines.length; start++) {
     for (let len = 2; len <= 10 && start + len <= newLines.length; len++) {
-      const canonSpan = stripAllWhitespace(newLines.slice(start, start + len).join(""));
+      const spanLines = newLines.slice(start, start + len);
+      // Blank lines are never wrapped continuations: without this guard a
+      // span like ["", "def foo():"] canonicalizes to "deffoo():" and
+      // silently swallows the blank line via the wrapped-line merge.
+      if (spanLines.some((line) => line.trim().length === 0)) continue;
+      const canonSpan = stripAllWhitespace(spanLines.join(""));
       const old = canonToOld.get(canonSpan);
       if (old && old.count === 1 && canonSpan.length >= 6) {
         candidates.push({ start, len, replacement: old.line, canon: canonSpan });
@@ -172,6 +187,14 @@ export type ReplaceOp = {
 };
 
 export function healChunkOverlaps(chunk: EditFileChunk): void {
+  // Unanchored chunks (no explicit @@ line ranges) give every old anchor the
+  // placeholder key 0. The contextIndices/removalLines bookkeeping below then
+  // collides on key 0 and splices out the wrong context line, breaking
+  // contiguity of oldLines (this caused "Failed to locate expected block near
+  // line 1" for file-start-anchored patches). Skip healing when nothing is
+  // anchored: positional comparison is unreliable there anyway.
+  const hasAnchors = chunk.oldAnchors.some((anchor) => anchor.line > 0);
+  if (!hasAnchors) return;
 const removalLines = new Set<number>();
 const contextIndices = new Map<number, number>();
 for (let i = 0; i < chunk.oldAnchors.length; i++) {

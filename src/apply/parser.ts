@@ -31,6 +31,26 @@ function stripHeredoc(input: string): string {
   return heredocMatch ? heredocMatch[2] : input;
 }
 
+// Codex-dialect section header aliases.
+//
+// Some envelopes are written in the other widely-seen patch dialect,
+// which uses the aliases below as section headers. This parser's
+// canonical headers are the ones defined in constants.ts. Rewrite the
+// aliases ONLY at section-header positions (the first line of a
+// section), so content lines that legitimately contain the alias text
+// are never modified. Per the constants.ts convention, triple-star
+// prefixes are built from hex escapes so this file never contains the
+// literal sequence in a string or regex.
+const M3 = "\x2a\x2a\x2a";
+const ALIASED_SECTION_HEADER = /^(\*{2,3}) (Add|Update) File: /;
+
+export function canonicalizeSectionHeader(header: string): string {
+  const match = header.match(ALIASED_SECTION_HEADER);
+  if (!match) return header;
+  const canonical = match[2] === "Add" ? "Create" : "Edit";
+  return `${M3} ${canonical} File: ${header.slice(match[0].length)}`;
+}
+
 function assertNoAbsolutePaths(hunks: Hunk[]): void {
   for (const hunk of hunks) {
     ensureRelativePatchPath(hunk.filePath);
@@ -143,7 +163,7 @@ function checkPatchBoundaries(lines: string[]): void {
 }
 
 function parseOneHunk(lines: string[], lineNumber: number): { hunk: Hunk; consumedLines: number } {
-  const firstLine = lines[0]?.trim() ?? "";
+  const firstLine = canonicalizeSectionHeader(lines[0]?.trim() ?? "");
   if (firstLine.startsWith(CREATE_FILE_MARKER)) {
     const filePath = firstLine.slice(CREATE_FILE_MARKER.length);
     let contents = "";
@@ -277,7 +297,7 @@ function parseEditFileChunk(
 
   if (startIndex >= lines.length) {
     throw new InvalidHunkError(
-       "Edit hunk has @@ marker but no content lines. You MUST provide ' ', '+', or '-' prefixed lines.",
+       "Edit hunk has @@ marker but no content lines. You MUST provide ' ', '+', or '-' prefixed lines. For a deletion-only hunk, use a bare '@@' line with '-' prefixed lines beneath it; do NOT put the removed text on the @@ line.",
       lineNumber + 1,
     );
   }
@@ -311,13 +331,24 @@ function parseEditFileChunk(
     }
 
     if (line.length === 0) {
-      if (chunk.oldLines.length > 0 || chunk.newLines.length > 0) {
-        const nextLine = lines[startIndex + parsedBodyLines + 1];
-        if (nextLine && nextLine.length > 0 && !nextLine.startsWith("*** ")) {
-          chunk.newLines.push("");
-          parsedBodyLines += 1;
-          continue;
-        }
+      const hasBody = chunk.oldLines.length > 0 || chunk.newLines.length > 0;
+      const nextLine = lines[startIndex + parsedBodyLines + 1];
+      const nextIsBody =
+        nextLine !== undefined &&
+        nextLine.length > 0 &&
+        !nextLine.startsWith("*** ") &&
+        nextLine !== "@@" &&
+        !nextLine.startsWith("@@ ");
+      if (hasBody && nextIsBody) {
+        // A bare blank line inside the hunk body is an empty CONTEXT line:
+        // it must participate in matching (oldLines), not only in the
+        // replacement (newLines), otherwise blank lines inside the matched
+        // block are silently dropped and contiguity breaks.
+        chunk.oldLines.push("");
+        chunk.oldAnchors.push({ line: 0 });
+        chunk.newLines.push("");
+        parsedBodyLines += 1;
+        continue;
       }
       break;
     }

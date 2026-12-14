@@ -8,6 +8,7 @@ const BASH_READ_PATTERNS = [
 ];
 
 const BASH_NUDGE = "Note: You SHOULD use read for file inspection because it provides multi-file reads, offset/limit, and in-file search. You SHOULD NOT use bash for file inspection when read can access the target files.";
+const SEARCH_NUDGE = "Note: 'explore' is the preferred code search tool (ripgrep, grouped file:line hits, zero KV-cache cost). Use bash rg/grep only when explore cannot express what you need (e.g. context lines with -A/-B/-C or fixed-string mode).";
 const WRITE_NUDGE = "Note: You SHOULD use apply_patch for file modifications. Bash write/destructive patterns are discouraged for reliability.";
 const BATCH_NUDGE = "Note: You SHOULD batch related file inspections into one read call (array input) instead of one-file-at-a-time reads.";
 
@@ -16,6 +17,17 @@ function matchesBashRead(command: string): boolean {
   for (const chain of chains) {
     const first = chain.split("|")[0].trim();
     if (BASH_READ_PATTERNS.some((pattern) => pattern.test(first))) return true;
+  }
+  return false;
+}
+
+const BASH_SEARCH_PATTERN = /^(?:\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*)?(?:rg|grep|egrep|fgrep)\b/;
+
+function matchesBashSearch(command: string): boolean {
+  const chains = command.trim().split(/&&|\|\||;/g).map((value) => value.trim()).filter(Boolean);
+  for (const chain of chains) {
+    const first = chain.split("|")[0].trim();
+    if (BASH_SEARCH_PATTERN.test(first)) return true;
   }
   return false;
 }
@@ -43,6 +55,7 @@ export function setupReadGuard(pi: ExtensionAPI) {
       const command = (event.input.command as string) ?? "";
       const additions: string[] = [];
       if (matchesBashRead(command)) additions.push(BASH_NUDGE);
+      if (matchesBashSearch(command)) additions.push(SEARCH_NUDGE);
       if (detectBashWriteViolation(command)) additions.push(WRITE_NUDGE);
       if (additions.length > 0) {
         const existing: (TextContent | ImageContent)[] = Array.isArray(event.content) ? event.content : [];
