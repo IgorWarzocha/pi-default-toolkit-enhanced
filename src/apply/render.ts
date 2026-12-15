@@ -77,7 +77,11 @@ export function formatSummary(summary: ApplySummary): string {
       if (failed.suggest) lines.push(`    HINT: ${failed.suggest}`);
     }
   }
-  
+
+  if (failedCount > 0 && successCount > 0) {
+    lines.push("\nNOTE: Partial application — re-read every edited file before continuing; applied hunks may keep stale context lines or duplicated blocks.");
+  }
+
   return `${lines.join("\n")}\n`;
 }
 

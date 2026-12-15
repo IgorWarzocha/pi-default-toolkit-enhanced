@@ -227,7 +227,7 @@ function mismatch(lines: string[], pathText: string, chunk: EditFileChunk): Anch
   const error = new Error(`PATCH FAILED:\n` + messageLines.join("\n")) as AnchorError;
   error.expected = expected;
   error.actual = sample;
-  error.suggest = `Use exact lines from the CURRENT FILE STATE section above.`;
+  error.suggest = `Use exact lines from the CURRENT FILE STATE section above. If it still fails, retry with a smaller hunk, or fall back to python3 str.replace with assert s.count(old) == 1.`;
   return error;
 }
 
