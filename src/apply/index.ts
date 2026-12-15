@@ -114,7 +114,12 @@ function locate(lines: string[], chunk: EditFileChunk, seed: number, uniqueLineB
   const firstAnchor = chunk.oldAnchors[0];
   const target = firstAnchor && firstAnchor.line > 0 ? seed : 0;
   if (target < 0 || target >= max) throw new Error("Adjusted target is out of bounds.");
-  const candidates = spiral(target, max);
+  // Hunks without a @@ line number seed at 0; the +/-100 spiral then misses
+  // context blocks in long files. Full-file scan when unanchored.
+  const unanchored = !(firstAnchor && firstAnchor.line > 0);
+  const candidates = unanchored
+    ? Array.from({ length: max }, (_, i) => i)
+    : spiral(target, max);
   const hits: number[] = [];
   for (const candidate of candidates) {
     if (matchChunkAt(lines, chunk, candidate)) hits.push(candidate);
